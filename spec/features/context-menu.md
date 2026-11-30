@@ -1,6 +1,6 @@
 # Feature: Right-click menu (Install APK / Send to Android from the file manager)
 
-**Status:** Built 2026-11-30, not released yet · **Code:** `lib/app/features/incoming/` (handoff, controller, shell
+**Status:** Shipped in 0.0.23 · **Code:** `lib/app/features/incoming/` (handoff, controller, shell
 integration), `macos/Runner/AppDelegate.swift`, `macos/Runner/Info.plist`,
 `Installers/installer.iss`, `lib/app/app.dart`
 **Owner / requested by:** owner · **Last updated:** 2026-11-30
