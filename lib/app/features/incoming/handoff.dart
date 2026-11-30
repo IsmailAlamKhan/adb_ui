@@ -33,7 +33,9 @@ class Handoff {
     return File(p.join(dir.absolute.path, 'handoff.json'));
   }
 
-  /// Sends [requests] to a running ADB UI. True when it took them (this process should exit).
+  /// Sends [requests] to a running ADB UI. True when one answered (this process should exit),
+  /// also when it refused them (e.g. the files are gone): starting a second app then would
+  /// take over `handoff.json` from the running one.
   static Future<bool> sendToRunning(List<IncomingRequest> requests) async {
     if (requests.isEmpty) return false;
     try {
@@ -55,7 +57,8 @@ class Handoff {
             .transform(const LineSplitter())
             .first
             .timeout(const Duration(seconds: 2));
-        return reply.trim() == 'ok';
+        final answer = reply.trim();
+        return answer == 'ok' || answer == 'no';
       } finally {
         socket.destroy();
       }

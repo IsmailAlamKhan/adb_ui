@@ -200,51 +200,101 @@ cd ~/;
 ''';
 
 Map<String, String>? _unixEnvironmentMap;
+Future<Map<String, String>?>? _unixEnvironmentLoad;
 
 Future<Map<String, String>?> _loadUnixEnvironment() async {
-  final supportDir = await p.getApplicationSupportDirectory();
-  final tempFile = File(join(supportDir.absolute.path, 'env.sh'));
-  logInfo('Created temp sh file at ${tempFile.absolute.path}');
-
-  tempFile.createSync(recursive: true);
-  tempFile.writeAsStringSync(_kFileContentEnvSh);
-  // wait some milliseconds for file to be flushed.
-  await Future.delayed(const Duration(milliseconds: 300));
-
-  // execution permissions (no need to get result).
-  final chmodResult =
-      io.Process.runSync('chmod', ['u+x', 'env.sh'], workingDirectory: supportDir.absolute.path);
-  LogFile.instance.dispath(
-      "Permission result (${chmodResult.exitCode}) - out=${chmodResult.stdout} - err=${chmodResult.stderr}");
-
-  final result = Process.runSync(
-    'bash',
-    ['-c', './env.sh'],
-    runInShell: true,
-    workingDirectory: supportDir.absolute.path,
-  );
-  final envMap = <String, String>{};
-  var stdOut = result.stdout.toString().trim();
-  if (stdOut.isNotEmpty) {
-    result.stdout.toString().trim().split('\n').forEach((line) {
-      final parts = line.split('=');
-      final key = parts[0];
-      final value = parts.length > 1 ? parts[1] : '';
-      envMap[key] = value;
-    });
-    // Never log values: the environment holds tokens and passwords, and logs are attached
-    // to bug reports. Only PATH matters for finding adb.
+  // 1. The user's own login shell, so zsh files are read by zsh (spec/02-adb-layer.md).
+  final shell = _loginShell();
+  final viaShell = await _runForEnvironment(shell, ['-l', '-i', '-c', _kShellEnvCommand]);
+  final fromShell = viaShell == null ? null : parseEnvOutput(viaShell.stdout);
+  if (fromShell != null && fromShell.containsKey('PATH')) {
     LogFile.instance.dispath(
-      'Loaded ${envMap.length} environment variables. PATH=${envMap['PATH'] ?? '(not set)'}',
+      'Loaded ${fromShell.length} environment variables from $shell. PATH=${fromShell['PATH']}',
     );
-  } else {
-    logError("ERROR: ${result.stderr} // ${result.exitCode}");
-    throw AppException(
-      'Error requesting environment: ${result.stderr}',
-      result.exitCode.toString(),
-    );
+    return fromShell;
   }
-  return envMap;
+
+  // 2. The old script (bash sourcing the usual profile files).
+  final supportDir = await p.getApplicationSupportDirectory();
+  final script = File(join(supportDir.absolute.path, 'env.sh'))
+    ..createSync(recursive: true)
+    ..writeAsStringSync(_kFileContentEnvSh);
+  final viaScript = await _runForEnvironment('/bin/bash', [script.path], workingDirectory: supportDir.absolute.path);
+  final fromScript = viaScript == null ? null : parseEnvLines(viaScript.stdout);
+  if (fromScript != null && fromScript.containsKey('PATH')) {
+    LogFile.instance.dispath(
+      'Loaded ${fromScript.length} environment variables from env.sh. PATH=${fromScript['PATH']}',
+    );
+    return fromScript;
+  }
+
+  // 3. Never fatal: the app's own environment (ToolPaths adds Homebrew and the app's tools).
+  // Only stderr's first lines are logged: the environment itself may hold secrets.
+  String why(_EnvRun? r) => r == null
+      ? 'did not run'
+      : 'exit ${r.exitCode}: ${r.stderr.trim().split('\n').take(3).join(' / ')}';
+  LogFile.instance.dispath(
+    "Couldn't read your shell environment, using the app's own: $shell ${why(viaShell)}; env.sh ${why(viaScript)}",
+  );
+  return null;
+}
+
+/// `source ~/.adb_ui` if present, then the environment after a marker, NUL-separated.
+const _kShellEnvCommand = r'[ -f "$HOME/.adb_ui" ] && . "$HOME/.adb_ui"; '
+    r'printf "\n__ADBUI_ENV__\0"; /usr/bin/env -0';
+
+String _loginShell() {
+  final shell = io.Platform.environment['SHELL'];
+  if (shell != null && shell.startsWith('/') && File(shell).existsSync()) return shell;
+  return io.Platform.isMacOS ? '/bin/zsh' : '/bin/bash';
+}
+
+typedef _EnvRun = ({int exitCode, String stdout, String stderr});
+
+/// Runs [exe] with stdin closed and a 10 s limit; null if it couldn't start or timed out.
+Future<_EnvRun?> _runForEnvironment(String exe, List<String> args, {String? workingDirectory}) async {
+  try {
+    final process = await io.Process.start(exe, args, workingDirectory: workingDirectory ?? io.Platform.environment['HOME']);
+    unawaited(process.stdin.close());
+    final out = process.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
+    final err = process.stderr.transform(const Utf8Decoder(allowMalformed: true)).join();
+    final code = await process.exitCode.timeout(const Duration(seconds: 10), onTimeout: () {
+      process.kill(io.ProcessSignal.sigkill);
+      return -1;
+    });
+    return (exitCode: code, stdout: await out, stderr: await err);
+  } on Object catch (e) {
+    logInfo('[env] $exe failed to start: $e');
+    return null;
+  }
+}
+
+/// The environment printed after `__ADBUI_ENV__\0` by `env -0`; null without the marker.
+/// Values may contain `=` and newlines. Pure.
+Map<String, String>? parseEnvOutput(String stdout) {
+  const marker = '__ADBUI_ENV__\u0000';
+  final at = stdout.lastIndexOf(marker);
+  if (at < 0) return null;
+  final env = <String, String>{};
+  for (final entry in stdout.substring(at + marker.length).split('\u0000')) {
+    final eq = entry.indexOf('=');
+    if (eq <= 0) continue;
+    env[entry.substring(0, eq)] = entry.substring(eq + 1);
+  }
+  return env.isEmpty ? null : env;
+}
+
+/// `env`'s line format (fallback script): `NAME=value` per line, split on the first `=`.
+/// Lines that don't look like a variable are skipped. Pure.
+Map<String, String>? parseEnvLines(String stdout) {
+  final name = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*=');
+  final env = <String, String>{};
+  for (final line in stdout.split('\n')) {
+    if (!name.hasMatch(line)) continue;
+    final eq = line.indexOf('=');
+    env[line.substring(0, eq)] = line.substring(eq + 1).trimRight();
+  }
+  return env.isEmpty ? null : env;
 }
 
 /// The environment for every process ADB UI starts: the login-shell environment on
@@ -261,7 +311,9 @@ bool isCommandNotFound(String stderr, int exitCode) {
 
 Future<Map<String, String>> processEnvironment() async {
   if (io.Platform.isLinux || io.Platform.isMacOS) {
-    _unixEnvironmentMap ??= await _loadUnixEnvironment();
+    // Loaded once per run (callers share the pending load), also when it fails, so a broken
+    // profile doesn't slow every command.
+    _unixEnvironmentMap = await (_unixEnvironmentLoad ??= _loadUnixEnvironment());
   }
   final tools = ToolPaths.maybeInstance;
   var base = Map.of(_unixEnvironmentMap ?? io.Platform.environment);

@@ -159,5 +159,9 @@ void main() {
       IncomingRequest(IncomingAction.install, [apk.path]),
       IncomingRequest(IncomingAction.send, [dir.path]),
     ]);
+
+    // A running app that refuses (the file is gone) still counts: no second app.
+    expect(await Handoff.sendToRunning([IncomingRequest(IncomingAction.install, ['${dir.path}/gone.apk'])]), isTrue);
+    expect(got, hasLength(2));
   });
 }

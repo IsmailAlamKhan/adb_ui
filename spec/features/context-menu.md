@@ -104,7 +104,9 @@ selected device. A mixed drop does both, installs first.
   user on macOS/Linux, `chmod 600`).
 - A process started with file arguments reads that file, connects (300 ms timeout), sends
   one JSON line `{"token", "action": "install"|"send"|"open", "paths": [...]}`, waits for
-  `ok`, and exits with code 0 before `runApp`, so no window appears. If nothing answers (stale
+  `ok`, and exits with code 0 before `runApp`, so no window appears. It also exits when the
+  running app answers `no` (wrong token or no usable paths, e.g. the files were deleted):
+  starting a second app then would take `handoff.json` over from the running one. If nothing answers (stale
   file), it carries on as the app and rewrites the file.
 - The token is a random 32-byte hex string made at startup; messages without it are
   dropped. Paths must be absolute and exist, or they're dropped.

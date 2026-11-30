@@ -237,4 +237,28 @@ void main() {
     );
     expect(env['Path'], 'C:\\Windows;C:\\Users\\me\\bin;C:\\pt\\platform-tools');
   });
+
+  test('parseEnvOutput reads env -0 after the marker, ignoring rc-file chatter', () {
+    const out = 'Welcome! p10k says hi\n\x1b[1mprompt\x1b[0m\n__ADBUI_ENV__\u0000'
+        'PATH=/opt/homebrew/bin:/usr/bin\u0000'
+        'JAVA_OPTS=-Dx=1 -Dy=2\u0000'
+        'MULTI=line one\nline two\u0000'
+        'EMPTY=\u0000';
+    expect(parseEnvOutput(out), {
+      'PATH': '/opt/homebrew/bin:/usr/bin',
+      'JAVA_OPTS': '-Dx=1 -Dy=2',
+      'MULTI': 'line one\nline two',
+      'EMPTY': '',
+    });
+    expect(parseEnvOutput('PATH=/usr/bin\n'), isNull);
+  });
+
+  test('parseEnvLines splits on the first = and skips junk lines', () {
+    const out = "/etc/zshrc: line 9: setopt: command not found\n"
+        'PATH=/usr/bin:/bin\n'
+        'TOKEN=a=b=c\n'
+        'not a variable\n';
+    expect(parseEnvLines(out), {'PATH': '/usr/bin:/bin', 'TOKEN': 'a=b=c'});
+    expect(parseEnvLines(''), isNull);
+  });
 }

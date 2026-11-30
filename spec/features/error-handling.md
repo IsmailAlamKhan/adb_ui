@@ -35,7 +35,7 @@ combined exception message + output.
 | Kind | Matches | Title | Steps (summary) |
 |------|---------|-------|-----------------|
 | `adbMissing` | `AdbNotFoundException`, `No such file or directory` spawning adb | adb isn't installed or can't be found | Open Setup & requirements (Settings or palette) to install it; or install Platform-Tools yourself and put `adb` on your PATH (or in `~/.adb_ui`); Try again |
-| `environment` | "Error requesting environment" | Couldn't read your shell environment | Check your shell profile for errors; see logs |
+| `environment` | "Error requesting environment" | Couldn't read your shell environment | Check your shell profile for errors; see logs (no longer raised at start-up since 2026-12-01: the app falls back to its own environment, see 02-adb-layer.md) |
 | `unauthorized` | `unauthorized` | Your phone hasn't allowed this computer yet | Unlock the phone; accept "Allow USB debugging?"; tick "Always allow" |
 | `offline` | `device offline` | The device is offline | Reconnect the cable or toggle Wireless debugging; `adb kill-server` if it persists |
 | `noDevice` | `no devices/emulators found`, `device '…' not found` | The device isn't connected anymore | Reconnect it; for Wi-Fi, check it's on the same network |

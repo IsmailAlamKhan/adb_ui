@@ -17,12 +17,27 @@ Builds argv as: `[-s <device.id>]? [shell]? [command]? ...arguments` and calls
 folders appended to `PATH` (app-installed Platform-Tools / scrcpy, Homebrew, winget links),
 see [features/onboarding.md](features/onboarding.md).
 
-- **macOS/Linux env loading:** on first call it writes `env.sh` into the application
-  support dir, `chmod u+x`, runs it with `bash -c ./env.sh`, and parses the printed
-  `env` into a map. The script sources system profiles and the user's shell rc files
-  (`.zshrc`, `.bashrc`, `.profile`, …) plus an optional **`~/.adb_ui`** custom profile.
-  Purpose: GUI apps on macOS don't inherit the shell `PATH`, so this is how `adb` and
-  `scrcpy` are found. Cached for the process lifetime in `_unixEnvironmentMap`.
+- **macOS/Linux env loading** (`_loadUnixEnvironment`, reworked 2026-12-01). GUI apps on
+  macOS don't inherit the shell `PATH`, so on first use the app asks the user's own shell:
+  1. **Login shell first:** `$SHELL` (fallback `/bin/zsh` on macOS, `/bin/bash` on Linux) runs
+     `-l -i -c '<source ~/.adb_ui if present>; printf "__ADBUI_ENV__\0"; /usr/bin/env -0'`,
+     asynchronously, stdin closed, killed after 10 s. Running the real shell means zsh files
+     are read by zsh (the old way sourced `.zshrc` and `/etc/zshrc` with bash, which failed on
+     `setopt`, `bindkey`, Powerlevel10k and similar, and could print nothing). Anything the
+     rc files print before the marker (prompts, greetings) is ignored; values are
+     NUL-separated and split on the first `=`, so values containing `=` or newlines survive.
+  2. **Old script as a fallback:** if that gives no environment, the previous `env.sh` (run
+     with `bash`, sourcing system profiles and rc files) is tried; its output is split on
+     the first `=` too.
+  3. **Never fatal:** if both fail, the app's own environment is used (plus the `ToolPaths`
+     folders, which include Homebrew's) and the reason is logged as
+     `Couldn't read your shell environment, using the app's own: …`. Start-up carries on;
+     a missing adb then opens Setup as usual. (Before 2026-12-01 this ended on the
+     "Couldn't read your shell environment" start-up error screen.)
+  Pure, unit tested: `parseEnvOutput(stdout)` (marker + NUL format) and
+  `parseEnvLines(stdout)` (fallback format). The result is cached for the process lifetime
+  in `_unixEnvironmentMap`. The optional **`~/.adb_ui`** custom profile is still sourced
+  in both ways.
 - **Not found:** `ProcessException` with message `No such file or directory` →
   `AdbNotFoundException` (if executable is `adb`) else `ScrcpyNotFoundException`.
   Other `ProcessException`s → `AppException('ProcessException: …')`.
