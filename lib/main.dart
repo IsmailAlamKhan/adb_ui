@@ -1,3 +1,3 @@
 import 'app/app.dart';
 
-void main() => App.run();
+void main(List<String> args) => App.run(args);

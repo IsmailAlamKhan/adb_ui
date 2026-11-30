@@ -11,6 +11,7 @@ export 'device_page/device_page.dart';
 export 'errors/errors.dart';
 export 'file_picker/file_picker.dart';
 export 'file_preview/file_preview.dart';
+export 'incoming/incoming.dart';
 export 'logcat/logcat.dart';
 export 'menubar/menubar.dart';
 export 'mirror/mirror.dart';

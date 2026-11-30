@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -7,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../design/design.dart';
 import '../../shared/widgets/widgets.dart';
 import '../ai/ai.dart';
+import '../incoming/incoming.dart';
 import 'onboarding_frame.dart';
 import 'setup_controller.dart';
 import 'setup_model.dart';
@@ -95,6 +98,7 @@ class SetupView extends HookConsumerWidget {
           enter(RequirementRow(requirement: r), r),
           const SizedBox(height: 10),
         ],
+        enter(const RightClickMenuRow(), 'right-click'),
         AnimatedSize(
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOutCubic,
@@ -518,6 +522,126 @@ class RequirementRow extends ConsumerWidget {
 }
 
 enum _Tone { checking, busy, ok, warn, bad }
+
+/// Optional row: the file manager's right-click entries. See spec/features/context-menu.md.
+class RightClickMenuRow extends ConsumerWidget {
+  const RightClickMenuRow({super.key});
+
+  static String purpose() => Platform.isMacOS
+      ? 'Install APKs and send files to your phone from Finder.'
+      : Platform.isWindows
+          ? 'Install APKs and send files to your phone from File Explorer.'
+          : 'Install APKs and send files to your phone from your file manager.';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final status = ref.watch(shellMenuStatusProvider);
+    // Read on press only: creating the controller starts device polling.
+    void set(bool on) => ref.read(incomingControllerProvider.notifier).setShellMenu(on);
+    final value = status.valueOrNull;
+    if (value == ShellMenuStatus.unsupported) return const SizedBox.shrink();
+    final compact = WindowSize.of(context).isCompact;
+
+    final (tone, label) = switch (value) {
+      null => (_Tone.checking, 'Checking…'),
+      ShellMenuStatus.added => (_Tone.ok, 'Added'),
+      ShellMenuStatus.builtIn => (_Tone.ok, 'Built in'),
+      ShellMenuStatus.outdated => (_Tone.warn, 'Needs updating'),
+      _ => (_Tone.warn, 'Not added'),
+    };
+    final (tile, onTile) = switch (tone) {
+      _Tone.ok => (t.successSoft, t.onSuccessSoft),
+      _Tone.warn => (t.warningSoft, t.onWarningSoft),
+      _ => (t.accentSoft, t.onAccentSoft),
+    };
+    final pill = _StatusPill(tone: tone, label: label);
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
+          children: [Text('Right-click menu', style: text.titleSmall), const _Tag('Optional')],
+        ),
+        const SizedBox(height: 3),
+        Text(purpose(), style: TextStyle(color: t.textMuted)),
+      ],
+    );
+    final actions = switch (value) {
+      ShellMenuStatus.notAdded => [
+          FilledButton.icon(
+            onPressed: () => set(true),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Add'),
+          ),
+        ],
+      ShellMenuStatus.outdated => [
+          FilledButton(onPressed: () => set(true), child: const Text('Update')),
+          OutlinedButton(onPressed: () => set(false), child: const Text('Remove')),
+        ],
+      ShellMenuStatus.added => [
+          OutlinedButton(onPressed: () => set(false), child: const Text('Remove')),
+        ],
+      _ => const <Widget>[],
+    };
+    final hint = switch (value) {
+      ShellMenuStatus.builtIn => 'Right-click a file in Finder → Quick Actions. Open ADB UI from Applications once '
+          'so macOS lists them.',
+      ShellMenuStatus.notAdded || ShellMenuStatus.outdated => Platform.isWindows
+          ? 'Adds "$installLabel" to .apk files and "$sendLabel" to every file and folder. '
+              'On Windows 11 they are under Show more options.'
+          : 'Adds "$installLabel" and "$sendLabel" to Files, Dolphin and Nemo.',
+      _ => null,
+    };
+
+    return AppCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(t.radius + 4)),
+                child: Icon(Icons.ads_click_rounded, color: onTile, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: compact
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [titleBlock, const SizedBox(height: 8), pill],
+                      )
+                    : titleBlock,
+              ),
+              if (!compact) ...[const SizedBox(width: 12), pill],
+            ],
+          ),
+          if (hint != null || actions.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(left: compact ? 0 : 58, top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hint != null) Text(hint, style: TextStyle(color: t.textMuted, fontSize: 13)),
+                  if (actions.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 8, children: actions),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Rounded status label that cross-fades when the status changes.
 class _StatusPill extends StatelessWidget {

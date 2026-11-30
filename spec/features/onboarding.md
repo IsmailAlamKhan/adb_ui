@@ -105,6 +105,7 @@ Two sections, **Required** and **Optional**. Each row:
 | adb (Android SDK Platform-Tools) | yes | all | "Talks to your phones. ADB UI can't work without it." |
 | scrcpy | no | all | "Live screen mirror. Without it, the mirror uses screenshots." |
 | libmpv | no | Linux only | "Plays the live mirror video inside ADB UI." (The Linux build links libmpv, so in practice the app only starts when it's there and the row shows Found; it stays non-blocking so a failed `ldconfig` check can't lock anyone out.) |
+| Right-click menu | no | all (macOS: built in) | "Install APKs and send files to your phone from your file manager." See [context-menu.md](context-menu.md). |
 | AI log-filter model | no | all | The existing `AiModelSetupCard` (compact), unchanged |
 
 Footer: **Check again** (re-detects everything) · **Install required** (in the readiness

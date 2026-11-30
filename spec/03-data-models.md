@@ -140,6 +140,7 @@ shape of an existing key needs a migration or tolerant `fromJson` — old instal
 | `<appSupport>/tools/platform-tools/` | Platform-Tools downloaded by Setup (on `PATH` for the app's processes) |
 | `<appSupport>/tools/scrcpy/` | scrcpy (+ `scrcpy-server`) downloaded by Setup |
 | `<appSupport>/tools/.download/` | temporary archives while installing; deleted afterwards |
+| `<appSupport>/handoff.json` | `{port, token, pid}` of the running ADB UI's handoff socket (`chmod 600`), see features/context-menu.md |
 | `~/.adb_ui` (user-created, optional) | sourced by env.sh to customise PATH etc. |
 
 ## Logcat, AI and mirror (2026-11-22)
@@ -171,3 +172,11 @@ with `url`, `claudeCodeCommand`, `jsonConfig`; persisted under `agent_server`.
 `agentControllerProvider`; only `settings` is persisted. `UiNode` (one `uiautomator dump`
 node, `UiNode.parseDump`), `UiSelector` and `AgentRunStep` are pure helpers.
 See [features/agent-mcp-server.md](features/agent-mcp-server.md).
+
+## IncomingRequest — `incoming/incoming_model.dart` (2026-11-30)
+
+- `enum IncomingAction { install, send, open }`; `IncomingRequest { action, paths }` with
+  `resolve()` (open → install for `.apk`, send for the rest). Pure helpers
+  `parseIncomingArguments`, `mergeIncoming`, `describePaths`, `isApk`.
+- `ShellMenuStatus { added, notAdded, outdated, builtIn, unsupported }` (`shell_integration.dart`).
+- Not persisted. See [features/context-menu.md](features/context-menu.md).

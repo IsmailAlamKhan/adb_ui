@@ -59,3 +59,10 @@ window-wide APK drop zone (`ApkDropZone.exclude`), so they don't also trigger "D
 ## FilePickerView (local files, APK install only)
 
 Drop zone + system picker; `FilePickerView.apk()` = single `.apk`.
+
+## Send mode (2026-11-30)
+
+`AdbFileExplorerOpenReason.send` with a list of local files: title "Send to <device>", a banner
+"Choose a folder for <file> / N files", primary **Send here** pushes them into the open folder
+and closes the browser. Used by the right-click menu and by non-APK drops on the window
+([context-menu.md](context-menu.md)).

@@ -17,5 +17,6 @@ controller, a tile in the view, and update this file + 03-data-models.
 
 Settings becomes a page with **Appearance** (Style: Workbench / Console / Launcher cards;
 Theme: System / Light / Dark), **AI** (`AiModelSetupCard`), **Setup** (row "Setup &
-requirements" → `SetupView` in `manual` mode, see [onboarding.md](onboarding.md)) and **About**. ⌘/Ctrl+, opens it. Full behaviour in
+requirements" → `SetupView` in `manual` mode, see [onboarding.md](onboarding.md); switch
+"Right-click menu", see [context-menu.md](context-menu.md)) and **About**. ⌘/Ctrl+, opens it. Full behaviour in
 [app-styles.md](app-styles.md).

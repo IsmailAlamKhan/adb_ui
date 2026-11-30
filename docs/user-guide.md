@@ -162,6 +162,20 @@ id** (⇧⌘C).
 - **Uninstall app (⌘U):** choose from the list of installed apps. ADB UI asks before it
   uninstalls.
 
+### From your file manager (right-click)
+- **Install with ADB UI** (on `.apk` files) and **Send to Android with ADB UI** (on any file or
+  folder) work straight from Finder, File Explorer or your Linux file manager, whether ADB UI
+  is open or not.
+  - **macOS:** built in. Right-click a file → **Quick Actions**. macOS lists them after you've
+    opened ADB UI from Applications once. **Open With → ADB UI** and dropping files on the Dock
+    icon work too.
+  - **Windows and Linux:** turn on **Right-click menu** in Setup & requirements or Settings.
+    On Windows 11 the entries are under **Show more options**. On Linux they appear in Files
+    (under **Scripts**), Dolphin and Nemo.
+- With more than one phone connected, ADB UI asks which one. **Send** opens the phone's file
+  browser so you can pick the folder, then **Send here**.
+- Files dropped on the window that aren't APKs go the same way: pick a folder on the phone.
+
 ## Files
 
 ### Browsing and previewing

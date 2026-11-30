@@ -51,7 +51,7 @@ lib/
 
 Features: `about`, `adb` (+ `adb_file_explorer/`), `add_device`, `agent` (MCP server for AI agents), `app_init_error`,
 `ai`, `apps` (app icons/names via the on-device helper), `command_queue` (Activity), `device` (host machine info), `device_page`, `errors`,
-`file_picker`, `file_preview`, `logcat`, `menubar`, `mirror`, `package_info`, `palette`, `qr_pair`, `settings`, `setup`, `shells`,
+`file_picker`, `file_preview`, `incoming`, `logcat`, `menubar`, `mirror`, `package_info`, `palette`, `qr_pair`, `settings`, `setup`, `shells`,
 `splash`, `style_picker`, `update_checker`.
 
 `lib/app/design/` (not a feature): styles, tokens, theme factory, width classes, shared
@@ -88,6 +88,7 @@ and `../../utils/utils.dart`. When you add a file, add it to its folder's barrel
 | `packageInfoServiceProvider` / `packageInfoControllerProvider` | Provider / `StateNotifierProvider<…, PackageInfo?>` | package_info/ |
 | `deviceServiceProvider` / `deviceControllerProvider` / `deviceInfoProvider` | host machine info | device/ |
 | `setupServiceProvider` / `setupControllerProvider` / `setupGateProvider` | `Provider<SetupService>` / `StateNotifierProvider<SetupController, SetupState>` / `StateProvider<SetupMode?>` | setup/ |
+| `incomingControllerProvider` / `shellIntegrationProvider` / `shellMenuStatusProvider` | `StateNotifierProvider<IncomingController, List<IncomingRequest>>` / `Provider<ShellIntegration>` / `FutureProvider.autoDispose<ShellMenuStatus>` | incoming/ |
 | `localStorageProvider` | `Provider<LocalStorage>` | shared/services/local_storage.dart |
 | `networkInfoServiceProvider` | `Provider<NetworkInfoService>` | shared/services/network.dart |
 | `githubProvider` | `Provider<GitHub>` (anonymous client) | shared/providers.dart |
@@ -98,9 +99,12 @@ Providers are global and kept alive by default (Riverpod 2 non-`autoDispose`); u
 
 ## Startup sequence (`App.run` → `App.init`)
 
-1. `runZonedGuarded` wraps everything.
+1. `runZonedGuarded` wraps everything. `main(args)` passes the command line to `App.run(args)`:
+   with file arguments and another ADB UI running, the files are handed to it and this
+   process exits before any window shows ([features/context-menu.md](features/context-menu.md)).
 2. `NavigatorService.init()`, `AppLogger.init()`, `await LogFile.init()`.
 3. `FlutterError.onError` → log file; `MediaKit.ensureInitialized()` (mirror video). (Steps 2–3 run once, so Try again on the error screen can call `App.run()` again.)
+   Then `Handoff.listen` starts (loopback socket for later launches with files).
 4. `App.init(container)`:
    1. `runApp(SplashView)` (logo + "Starting adb…", Workbench tokens, OS brightness).
    2. **Windows only:** `windowManager` init — hidden title bar, min size 480×560 (`WindowSize.minimum`), show + focus.
@@ -116,7 +120,8 @@ Providers are global and kept alive by default (Riverpod 2 non-`autoDispose`); u
       An `AdbNotFoundException` from `verifyAdb` is **not** a startup error: init carries on
       and `setupGateProvider` is set to `SetupMode.adbMissing`.
    4. Any `AppException`/`ProcessException` is re-thrown as `AppInitializationException`.
-5. On success: `runApp(UncontrolledProviderScope(container, _App))` → `MaterialApp` themed by
+5. On success: the incoming requests are given to `IncomingController` (macOS also listens on
+   the `adb_ui/incoming` channel), then `runApp(UncontrolledProviderScope(container, _App))` → `MaterialApp` themed by
    `AppThemeFactory.build(style, brightness)`; `home` is `StylePickerView` until a style is
    chosen, then `SetupView` while `setupGateProvider` is non-null (first run: the picker's
    Continue sets `SetupMode.firstRun`; adb missing: `SetupMode.adbMissing`), then

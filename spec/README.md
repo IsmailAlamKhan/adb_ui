@@ -42,6 +42,7 @@ app without opening the code first.
 | App icons and names (on-device helper) | [features/app-icons.md](features/app-icons.md) | Shipped in 0.0.18 |
 | AI agent access (MCP server + UI-test tools) | [features/agent-mcp-server.md](features/agent-mcp-server.md) | Shipped in 0.0.19 |
 | Setup & requirements (first-run onboarding) | [features/onboarding.md](features/onboarding.md) | Shipped in 0.0.19 |
+| Right-click menu (Install APK / Send to Android) | [features/context-menu.md](features/context-menu.md) | Built, not released |
 | Device actions | [features/device-actions.md](features/device-actions.md) | Shipped |
 | Device file explorer & file transfer | [features/file-explorer-transfer.md](features/file-explorer-transfer.md) | Shipped |
 | Command queue & output | [features/command-queue.md](features/command-queue.md) | Shipped |

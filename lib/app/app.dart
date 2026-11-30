@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:window_manager/window_manager.dart';
@@ -64,11 +65,37 @@ class App {
 
   static bool _loggingReady = false;
 
-  static Future<void> run() async {
+  /// macOS delivers files (Finder Quick Actions, Open With, Dock) to the running app; the
+  /// AppDelegate keeps the ones that came before Flutter was ready.
+  static void _listenForMacFiles(IncomingController controller) {
+    void take(Object? raw) {
+      if (raw is! Map) return;
+      final action = IncomingAction.byNameOrNull(raw['action'] as String?);
+      final paths = (raw['paths'] as List?)?.whereType<String>().toList() ?? const <String>[];
+      if (action != null && paths.isNotEmpty) controller.add(IncomingRequest(action, paths));
+    }
+
+    _incomingChannel.setMethodCallHandler((call) async {
+      if (call.method == 'files') take(call.arguments);
+    });
+    _incomingChannel.invokeListMethod<Object?>('ready').then((pending) {
+      pending?.forEach(take);
+    }).catchError((Object e) {
+      LogFile.instance.dispath('[incoming] macOS channel not available', error: e);
+    });
+  }
+
+  /// Files the OS passed in (right-click menu, Open With); see spec/features/context-menu.md.
+  static const _incomingChannel = MethodChannel('adb_ui/incoming');
+
+  static Future<void> run([List<String> args = const []]) async {
     final container = ProviderContainer();
     runZonedGuarded(
       () async {
         WidgetsFlutterBinding.ensureInitialized();
+        final incoming = parseIncomingArguments(args);
+        // Another ADB UI is running: give it the files and quit before any window shows.
+        if (incoming.isNotEmpty && await Handoff.sendToRunning(incoming)) exit(0);
         if (!_loggingReady) {
           NavigatorService.init();
           AppLogger.init();
@@ -77,7 +104,16 @@ class App {
           MediaKit.ensureInitialized(); // video decoding for the in-app mirror
           _loggingReady = true;
         }
+        // Listen before the slow start-up, so a second launch meanwhile hands over too; requests
+        // wait here until the controller exists.
+        final early = [...incoming];
+        IncomingController? controller;
+        await Handoff.listen((r) => controller == null ? early.add(r) : controller.add(r));
         await init(container);
+        final ready = container.read(incomingControllerProvider.notifier);
+        controller = ready;
+        early.forEach(ready.add);
+        if (Platform.isMacOS) _listenForMacFiles(ready);
         runApp(UncontrolledProviderScope(container: container, child: const _App()));
       },
       (error, stack) async {

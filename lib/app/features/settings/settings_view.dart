@@ -83,6 +83,7 @@ class SettingsView extends ConsumerWidget {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: controller.openSetup,
             ),
+            const _RightClickMenuTile(),
             const SizedBox(height: 28),
             const Divider(),
             const SizedBox(height: 16),
@@ -99,6 +100,40 @@ class SettingsView extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Settings → Setup → Right-click menu (spec/features/context-menu.md).
+class _RightClickMenuTile extends ConsumerWidget {
+  const _RightClickMenuTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(shellMenuStatusProvider).valueOrNull;
+    if (status == null || status == ShellMenuStatus.unsupported) return const SizedBox.shrink();
+    const icon = Icon(Icons.ads_click_rounded);
+    if (status == ShellMenuStatus.builtIn) {
+      return const ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: icon,
+        title: Text('Right-click menu'),
+        subtitle: Text('Built in: right-click a file in Finder → Quick Actions → Install with ADB UI or '
+            'Send to Android with ADB UI.'),
+      );
+    }
+    final on = status == ShellMenuStatus.added || status == ShellMenuStatus.outdated;
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      secondary: icon,
+      title: const Text('Right-click menu'),
+      subtitle: Text(
+        status == ShellMenuStatus.outdated
+            ? 'Points at an older copy of ADB UI. Turn it off and on to update it.'
+            : RightClickMenuRow.purpose(),
+      ),
+      value: on,
+      onChanged: (v) => ref.read(incomingControllerProvider.notifier).setShellMenu(v),
     );
   }
 }

@@ -8,7 +8,9 @@ import '../../../design/design.dart';
 import '../../features.dart';
 
 /// `pickFile` chooses files to pull; `push` browses to a folder and pushes into it.
-enum AdbFileExplorerOpenReason { pickFile, push }
+/// [send]: choose a folder for files given from outside (right-click menu, drops);
+/// see spec/features/context-menu.md.
+enum AdbFileExplorerOpenReason { pickFile, push, send }
 
 /// Common places on Android storage, shown as shortcuts.
 const deviceQuickPlaces = [
@@ -31,11 +33,15 @@ class AdbFileExplorerView extends HookConsumerWidget {
     required this.device,
     this.openReason = AdbFileExplorerOpenReason.pickFile,
     this.initialPath = '/sdcard',
+    this.sendPaths = const [],
   });
   final AdbDevice device;
   final String title;
   final AdbFileExplorerOpenReason openReason;
   final String initialPath;
+
+  /// Local files to push in [AdbFileExplorerOpenReason.send] mode.
+  final List<String> sendPaths;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,7 +55,7 @@ class AdbFileExplorerView extends HookConsumerWidget {
     // Drops on this browser push here, so the window-wide APK drop zone must ignore them.
     final dropKey = useMemoized(GlobalKey.new);
     useEffect(() {
-      if (openReason != AdbFileExplorerOpenReason.push) return null;
+      if (openReason == AdbFileExplorerOpenReason.pickFile) return null;
       ApkDropZone.exclude(dropKey);
       return () => ApkDropZone.include(dropKey);
     }, const []);
@@ -61,7 +67,8 @@ class AdbFileExplorerView extends HookConsumerWidget {
 
     final t = AppTokens.of(context);
     final text = Theme.of(context).textTheme;
-    final pushMode = openReason == AdbFileExplorerOpenReason.push;
+    final pushMode = openReason != AdbFileExplorerOpenReason.pickFile;
+    final sendMode = openReason == AdbFileExplorerOpenReason.send;
     final query = (device: device, path: path.value);
     final files = ref.watch(adbFilesProvider(query));
     final screen = MediaQuery.sizeOf(context);
@@ -184,7 +191,20 @@ class AdbFileExplorerView extends HookConsumerWidget {
     );
 
     final count = selected.value.length;
-    final primary = pushMode
+    final primary = sendMode
+        ? FilledButton.icon(
+            onPressed: pushing.value
+                ? null
+                : () async {
+                    await pushInto(sendPaths);
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+            icon: pushing.value
+                ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.send_to_mobile_rounded, size: 18),
+            label: const Text('Send here'),
+          )
+        : pushMode
         ? FilledButton.icon(
             onPressed: pushing.value ? null : () => pushInto(null),
             icon: pushing.value
@@ -218,7 +238,9 @@ class AdbFileExplorerView extends HookConsumerWidget {
                 ],
               ),
               Text(
-                pushMode
+                sendMode
+                    ? 'Choose a folder for ${describePaths(sendPaths)}, then click Send here.'
+                    : pushMode
                     ? 'Open the folder where the files should go, then push files from your computer or drop them here.'
                     : 'Tick the files on ${device.displayName} to copy to this computer. Click a file to preview it.',
                 style: TextStyle(color: t.textMuted),

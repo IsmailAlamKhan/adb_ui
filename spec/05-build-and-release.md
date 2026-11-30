@@ -79,7 +79,7 @@ files (`*.g.dart`, `*.freezed.dart`), `build/`, and the platform folders (`windo
 
 | OS | Asset | Built by |
 |----|-------|---------|
-| Windows | `adb-ui-setup-windows.exe` (Inno Setup, `Installers/installer.iss`) + `adb-ui-windows.zip` | build_windows.yml |
+| Windows | `adb-ui-setup-windows.exe` (Inno Setup, `Installers/installer.iss`; its `[Registry]` section removes the right-click menu keys on uninstall, see features/context-menu.md) + `adb-ui-windows.zip` | build_windows.yml |
 | macOS | `adb-ui-setup-macos.dmg` (`appdmg Installers/dmg_creator/config.json`) | build_macos.yml |
 | Linux | `adb-ui-setup-linux.zip` with `adb-ui.desktop` template | build_linux.yml |
 

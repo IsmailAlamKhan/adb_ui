@@ -228,6 +228,25 @@ class AdbController with NavigationController {
     await _install(device, apks);
   }
 
+  /// Installs [apks] from outside the app (right-click menu, Open With). Same flow as a drop.
+  /// See spec/features/context-menu.md.
+  Future<void> installFiles(AdbDevice device, List<String> apks) => _install(device, apks);
+
+  /// Lets the user pick a folder on [device], then pushes [paths] there (send mode of the
+  /// device browser). See spec/features/context-menu.md.
+  Future<void> sendFiles(AdbDevice device, List<String> paths) async {
+    if (paths.isEmpty) return;
+    await showDialog<void>(
+      pageBuilder: (_) => AdbFileExplorerView(
+        device: device,
+        openReason: AdbFileExplorerOpenReason.send,
+        title: 'Send to ${device.displayName}',
+        initialPath: lastPushFolder,
+        sendPaths: paths,
+      ),
+    );
+  }
+
   /// Asks which profile when the phone has more than one, then installs [apks] there.
   /// See spec/features/install-profiles.md.
   Future<void> _install(AdbDevice device, List<String> apks) async {

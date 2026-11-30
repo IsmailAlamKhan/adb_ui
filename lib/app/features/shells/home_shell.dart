@@ -24,6 +24,11 @@ class HomeShell extends HookConsumerWidget {
       );
       return listener.dispose;
     }, const []);
+    // Files from the right-click menu wait until home shows (spec/features/context-menu.md).
+    useEffect(() {
+      Future.microtask(ref.read(incomingControllerProvider.notifier).homeReady);
+      return null;
+    }, const []);
     final style = ref.watch(settingsControllerProvider.select((s) => s.style)) ?? AppStyle.workbench;
     final child = switch (style) {
       AppStyle.workbench => const WorkbenchHome(),
@@ -76,12 +81,18 @@ class ApkDropZone extends HookConsumerWidget {
           adb.showToast(
             tone: ToastTone.info,
             title: 'Connect a device first',
-            message: 'Then drop the APK again to install it.',
+            message: 'Then drop the files again.',
             actions: [('Add device', adb.addDevice)],
           );
           return;
         }
-        adb.installDropped(target, paths);
+        // APKs install; other files and folders go to the send flow (spec/features/context-menu.md).
+        final apks = paths.where(isApk).toList();
+        final others = paths.where((p) => !isApk(p)).toList();
+        () async {
+          if (apks.isNotEmpty) await adb.installDropped(target, apks);
+          if (others.isNotEmpty) await adb.sendFiles(target, others);
+        }();
       },
       child: Stack(
         children: [
@@ -109,11 +120,11 @@ class ApkDropZone extends HookConsumerWidget {
                           Icon(Icons.download_rounded, size: 36, color: t.accent),
                           const SizedBox(height: 10),
                           Text(
-                            device == null ? 'Connect a device to install' : 'Drop to install on ${device.displayName}',
+                            device == null ? 'Connect a device first' : 'Drop on ${device.displayName}',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 4),
-                          Text('.apk files only', style: TextStyle(color: t.textMuted)),
+                          Text('APKs install · other files go to a folder you choose', style: TextStyle(color: t.textMuted)),
                         ],
                       ),
                     ),

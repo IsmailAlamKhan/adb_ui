@@ -11,6 +11,8 @@ class MainFlutterWindow: NSWindow {
     self.minSize = NSSize(width: 480, height: 560)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    // Files from Finder (Quick Actions, Open With, Dock): spec/features/context-menu.md
+    IncomingFiles.shared.attach(to: flutterViewController)
 
     super.awakeFromNib()
   }
